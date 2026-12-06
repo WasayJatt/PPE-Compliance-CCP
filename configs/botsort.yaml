@@ -1,0 +1,7 @@
+# Overrides applied on top of Ultralytics' default botsort.yaml
+track_high_thresh: 0.30
+track_low_thresh: 0.10
+new_track_thresh: 0.30
+track_buffer: 50
+match_thresh: 0.8
+with_reid: false

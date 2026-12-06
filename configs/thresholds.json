@@ -1,0 +1,7 @@
+{
+  "person": 0.30,
+  "helmet": 0.25,
+  "no_helmet": 0.20,
+  "vest": 0.25,
+  "no_vest": 0.20
+}

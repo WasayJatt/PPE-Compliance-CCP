@@ -1,0 +1,12 @@
+# Top-level dependencies. torch/torchvision are installed first by setup_ccp.ps1 (CUDA build).
+# setup_ccp.ps1 freezes the exact installed versions into requirements.lock.txt (the pinned file for submission).
+ultralytics
+opencv-python
+numpy
+scipy
+pyyaml
+pandas
+matplotlib
+pillow
+tqdm
+roboflow

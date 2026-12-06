@@ -1,0 +1,6 @@
+# Overrides applied on top of Ultralytics' default bytetrack.yaml
+track_high_thresh: 0.30
+track_low_thresh: 0.10
+new_track_thresh: 0.30
+track_buffer: 50      # frames kept alive when lost (scaled by fps/30 inside the tracker)
+match_thresh: 0.8
