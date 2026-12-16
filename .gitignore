@@ -39,7 +39,13 @@ outputs/alerts/
 outputs/mot/
 outputs/review/
 outputs/snapshots/
-# pretrained weights downloaded to the repository root
-/*.pt
+# Model weights and exported checkpoints are local-only.
+/weights/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.engine
 *.cache
-# keep: labeled data/local/ subset and canonical manifests, weights/ (final best.pt), outputs/tables, outputs/figures
+# keep: small evaluation tables in outputs/tables/

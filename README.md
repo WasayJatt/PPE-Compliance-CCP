@@ -58,7 +58,7 @@ python scripts\eval_mot.py --video data\local\raw_clips\clipC.mp4 --gt data\loca
 
 ## Layout
 `configs/` settings - `scripts/` data/train/eval tools - `pipeline/` runtime library (`python -m pipeline.run`) -
-`tests/` unit tests - `outputs/` tables, figures, alerts, snapshots - `runs/` training runs - `weights/` final weights -
+`tests/` unit tests - `outputs/` tables, figures, alerts, snapshots - `runs/` training runs - model weights (local-only, ignored) -
 `docs/` labeling guide, technical-note outline, contributions.
 
 ## Licensing note
