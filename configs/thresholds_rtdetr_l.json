@@ -1,0 +1,53 @@
+{
+  "weights": "runs\\rtdetr_l\\weights\\best.pt",
+  "split": "data\\processed\\lists\\val.txt",
+  "imgsz": 640,
+  "min_gt_frac": 0.015,
+  "max_head_aspect": null,
+  "targets": {
+    "person": 0.95,
+    "helmet": 0.9,
+    "no_helmet": 0.92,
+    "vest": 0.9,
+    "no_vest": 0.9
+  },
+  "thresholds": {
+    "person": 0.15,
+    "helmet": 0.72,
+    "no_helmet": 0.56,
+    "vest": 0.79,
+    "no_vest": 0.29
+  },
+  "table": {
+    "person": {
+      "gt": 625,
+      "recall": 0.952,
+      "precision": 0.7,
+      "target_met": true
+    },
+    "helmet": {
+      "gt": 320,
+      "recall": 0.9,
+      "precision": 0.9896907216494846,
+      "target_met": true
+    },
+    "no_helmet": {
+      "gt": 186,
+      "recall": 0.8279569892473119,
+      "precision": 0.8603351955307262,
+      "target_met": false
+    },
+    "vest": {
+      "gt": 364,
+      "recall": 0.9010989010989011,
+      "precision": 0.9939393939393939,
+      "target_met": true
+    },
+    "no_vest": {
+      "gt": 214,
+      "recall": 0.8551401869158879,
+      "precision": 0.7656903765690377,
+      "target_met": false
+    }
+  }
+}

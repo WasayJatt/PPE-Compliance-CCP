@@ -1,0 +1,1 @@
+draw_zone.py: Enter/D = next second, Backspace/A = back, big clickable progress bar, S = save, U/C = undo/clear.

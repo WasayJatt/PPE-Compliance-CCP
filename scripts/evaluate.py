@@ -15,7 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from pipeline.detector import load_model, load_thresholds, default_device
-from pipeline.evalutils import list_images, label_path, read_gt, match_class, error_attributes
+from pipeline.evalutils import list_images, label_path, read_gt, match_class_ignore, error_attributes
 
 MIN = {"person": 0.90, "no_helmet": 0.85}     # brief's minimum acceptance
 TARGET = {"person": 0.95, "no_helmet": 0.92}  # our margin targets
@@ -32,6 +32,11 @@ def main():
     ap.add_argument("--thresholds", default=str(ROOT / "configs" / "thresholds.json"))
     ap.add_argument("--iou-nms", type=float, default=0.6)
     ap.add_argument("--iou-match", type=float, default=0.5)
+    ap.add_argument("--min-gt-frac", type=float, default=0.0,
+                    help="ignore (do not score) objects whose SHORTER side is below this fraction of the image height "
+                         "(e.g. 0.015 = about 16 px at 1080p). Applies to operating-point metrics only, not to mAP.")
+    ap.add_argument("--max-head-aspect", type=float, default=None,
+                    help="ignore helmet/no_helmet GT boxes taller than this height/width ratio (labels drawn on bodies)")
     ap.add_argument("--no-half", action="store_true")
     ap.add_argument("--dump-errors", action="store_true")
     ap.add_argument("--max-error-crops", type=int, default=400)
@@ -40,6 +45,10 @@ def main():
     wp = Path(a.weights)
     name = a.name or (wp.parent.parent.name if wp.parent.name == "weights" else wp.stem)
     split_name = a.split_name or Path(a.split).stem
+    if a.min_gt_frac > 0:
+        split_name += f"_f{a.min_gt_frac:g}"
+    if a.max_head_aspect:
+        split_name += f"_a{a.max_head_aspect:g}"
     out_t, out_e = ROOT / "outputs" / "tables", ROOT / "outputs" / "errors" / name / split_name
     out_t.mkdir(parents=True, exist_ok=True)
     paths = list_images(a.split)
@@ -72,7 +81,7 @@ def main():
         print("[warn] Ultralytics val failed, continuing with operating-point metrics only:", e)
 
     # 2) operating-point matching
-    stats = {n: {"gt": 0, "tp": 0, "fp": 0, "fn": 0} for n in names.values()}
+    stats = {n: {"gt": 0, "tp": 0, "fp": 0, "fn": 0, "ignored_gt": 0, "ignored_det": 0} for n in names.values()}
     errors = []
     stream = model.predict(source=[str(p) for p in paths], stream=True, imgsz=a.imgsz, conf=min_conf, iou=a.iou_nms,
                            half=half, device=device, verbose=False)
@@ -87,11 +96,20 @@ def main():
         pb, pc, pk = pb[keep], pc[keep], pk[keep]
         person_ids = [i for i, n in names.items() if n == "person"]
         persons = gb[np.isin(gc, person_ids)] if person_ids else np.zeros((0, 4))
+        g_short = np.minimum(gb[:, 2] - gb[:, 0], gb[:, 3] - gb[:, 1]) / H if len(gb) else np.zeros(0)
+        p_short = np.minimum(pb[:, 2] - pb[:, 0], pb[:, 3] - pb[:, 1]) / H if len(pb) else np.zeros(0)
+        g_ign_all = g_short < a.min_gt_frac
+        p_ign_all = p_short < a.min_gt_frac
         for cid, cname in names.items():
             P, G = pk == cid, gc == cid
-            tp, fp_i, fn_i = match_class(pb[P], pc[P], gb[G])
+            g_ign = g_ign_all[G].copy()
+            if a.max_head_aspect and cname in ("helmet", "no_helmet") and G.any():
+                gbb = gb[G]
+                g_ign |= ((gbb[:, 3] - gbb[:, 1]) / np.maximum(gbb[:, 2] - gbb[:, 0], 1e-6)) > a.max_head_aspect
+            tp, fp_i, fn_i, n_ign = match_class_ignore(pb[P], pc[P], gb[G], g_ign, p_ign_all[P], a.iou_match)
             s = stats[cname]
-            s["gt"] += int(G.sum()); s["tp"] += tp; s["fp"] += len(fp_i); s["fn"] += len(fn_i)
+            s["gt"] += int((~g_ign).sum()); s["ignored_gt"] += int(g_ign.sum()); s["ignored_det"] += n_ign
+            s["tp"] += tp; s["fp"] += len(fp_i); s["fn"] += len(fn_i)
             if a.dump_errors:
                 for kind, idxs, boxes, confs in (("FN", fn_i, gb[G], None), ("FP", fp_i, pb[P], pc[P])):
                     for i in idxs:
@@ -106,7 +124,8 @@ def main():
         prec = s["tp"] / (s["tp"] + s["fp"]) if (s["tp"] + s["fp"]) else float("nan")
         per[n] = {**s, "recall": rec, "precision": prec, "ap50": res["ap50"].get(n), "ap5095": res["ap5095"].get(n)}
     result = {"name": name, "split": split_name, "weights": str(wp), "n_images": len(paths), "imgsz": a.imgsz,
-              "thresholds": thr, "map50": res["map50"], "map5095": res["map5095"], "per_class": per}
+              "thresholds": thr, "min_gt_frac": a.min_gt_frac, "max_head_aspect": a.max_head_aspect,
+              "iou_match": a.iou_match, "map50": res["map50"], "map5095": res["map5095"], "per_class": per}
     (out_t / f"eval_{name}_{split_name}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
 
     print(f"\n{name} on {split_name} ({len(paths)} images)   mAP50={res['map50']}  mAP50-95={res['map5095']}")
@@ -115,6 +134,9 @@ def main():
         f = lambda v: "   -  " if v is None or (isinstance(v, float) and v != v) else f"{v:6.3f}"
         print(f"{n:<11}{p['gt']:>6}{p['tp']:>6}{p['fp']:>6}{p['fn']:>6}{f(p['recall']):>9}{f(p['precision']):>8}"
               f"{f(p['ap50']):>8}{f(p['ap5095']):>9}")
+    if a.min_gt_frac > 0 or a.max_head_aspect:
+        print(f"ignore rules: min_gt_frac={a.min_gt_frac} max_head_aspect={a.max_head_aspect} -> ignored GT "
+              + str({n: p["ignored_gt"] for n, p in per.items()}) + "  (mAP above is NOT filtered)")
     for c in MIN:
         if c in per and per[c]["gt"]:
             r_ = per[c]["recall"]

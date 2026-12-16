@@ -1,7 +1,7 @@
 import tempfile
 from pathlib import Path
 import numpy as np
-from pipeline.evalutils import match_class, read_gt, label_path, error_attributes, occlusion_score
+from pipeline.evalutils import match_class, match_class_ignore, read_gt, label_path, error_attributes, occlusion_score
 
 
 def test_match_class_counts():
@@ -31,3 +31,18 @@ def test_error_attributes_causes():
     assert occlusion_score([110, 10, 190, 60], "helmet", persons) > 0.9
     assert error_attributes(img, [110, 10, 190, 80], "helmet", persons)["cause_auto"] == "occlusion"
     assert error_attributes(img, [10, 10, 200, 200], "vest", [])["cause_auto"] == "lookalike_or_other"
+
+
+def test_ignore_rules():
+    gt = [[0, 0, 100, 100], [200, 200, 215, 215]]          # second GT is tiny -> ignored
+    # tiny GT missed: not a FN
+    tp, fp, fn, ni = match_class_ignore([[2, 2, 98, 98]], [0.9], gt, [False, True], [False])
+    assert (tp, fp, fn, ni) == (1, [], [], 0)
+    # detection on the ignored GT: not a FP
+    tp, fp, fn, ni = match_class_ignore([[2, 2, 98, 98], [201, 201, 214, 214]], [0.9, 0.8], gt, [False, True], [False, False])
+    assert (tp, fp, fn, ni) == (1, [], [], 1)
+    # tiny unmatched detection flagged out of scope: not a FP; a normal unmatched one still is
+    tp, fp, fn, ni = match_class_ignore([[500, 500, 505, 505], [600, 600, 700, 700]], [0.9, 0.8], gt, [False, True], [True, False])
+    assert tp == 0 and fp == [1] and fn == [0] and ni == 1
+    # everything scored when nothing is ignored
+    assert match_class_ignore([[2, 2, 98, 98]], [0.9], gt, [False, False], [False])[2] == [1]

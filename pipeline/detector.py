@@ -10,7 +10,10 @@ DEFAULT_THR = {"person": 0.30, "helmet": 0.25, "no_helmet": 0.20, "vest": 0.25, 
 def load_thresholds(path=None):
     thr = dict(DEFAULT_THR)
     if path and Path(path).exists():
-        thr.update(json.loads(Path(path).read_text(encoding="utf-8")))
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(data.get("thresholds"), dict):      # file written by scripts/tune_thresholds.py
+            data = data["thresholds"]
+        thr.update({k: float(v) for k, v in data.items() if k in DEFAULT_THR})
     return thr
 
 

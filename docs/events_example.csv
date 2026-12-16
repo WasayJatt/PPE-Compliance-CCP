@@ -1,0 +1,4 @@
+type,start_s,end_s,note
+no_helmet,12.0,21.5,example: worker in the zone without a helmet for 9.5 s -> must raise ONE alert
+no_vest,30.0,38.0,example: worker without a vest -> ONE alert
+no_helmet,45.0,46.5,example: short crossing (1.5 s) -> must raise NO alert

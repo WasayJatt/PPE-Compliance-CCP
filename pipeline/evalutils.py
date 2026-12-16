@@ -60,6 +60,30 @@ def match_class(pred_boxes, pred_conf, gt_boxes, iou_thr=0.5):
     return tp, fp, [int(j) for j in np.where(~used)[0]]
 
 
+def match_class_ignore(pred_boxes, pred_conf, gt_boxes, gt_ignore, pred_ignore, iou_thr=0.5):
+    """match_class with Caltech-style ignore rules for ONE class in ONE image.
+    - GT flagged in gt_ignore is not scored: if missed it is not a FN, if hit it is not a TP.
+    - a detection that fails to match a scored GT is dropped (neither FP nor TP) when it is itself flagged in
+      pred_ignore (too small to be in scope) or overlaps an ignored GT.
+    Returns (tp, fp_indices, fn_indices, n_ignored_detections); indices refer to the arrays passed in."""
+    pred_boxes = np.asarray(pred_boxes, float).reshape(-1, 4)
+    gt_boxes = np.asarray(gt_boxes, float).reshape(-1, 4)
+    gt_ignore = np.asarray(gt_ignore, bool).reshape(-1)
+    pred_ignore = np.asarray(pred_ignore, bool).reshape(-1)
+    valid = np.where(~gt_ignore)[0]
+    ign = np.where(gt_ignore)[0]
+    tp, fp0, fn_local = match_class(pred_boxes, pred_conf, gt_boxes[valid], iou_thr)
+    fn = [int(valid[j]) for j in fn_local]
+    iou_ign = iou_matrix(pred_boxes, gt_boxes[ign]) if len(ign) and len(pred_boxes) else None
+    fp, n_ign = [], 0
+    for i in fp0:
+        if pred_ignore[i] or (iou_ign is not None and iou_ign[i].max() >= iou_thr):
+            n_ign += 1
+        else:
+            fp.append(i)
+    return tp, fp, fn, n_ign
+
+
 def occlusion_score(box, cls_name, person_boxes):
     pb = np.asarray(person_boxes, float).reshape(-1, 4)
     if len(pb) == 0:

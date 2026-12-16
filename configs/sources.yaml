@@ -1,17 +1,7 @@
-# Dataset sources -> unified 5-class schema.
-# Download each public dataset in YOLO format into data/raw/<name>/ (train/ valid/ test/ + data.yaml),
-# e.g. python scripts/download_roboflow.py --workspace W --project P --version V --out data/raw/css
-#
-# class_map keys are the SOURCE class names (case-insensitive); values are target classes or null (drop).
-# VERIFY the real class names in each data.yaml after downloading, then edit below.
-#
-# LABEL-COMPLETENESS WARNING: a source that never labels some target class (e.g. no 'no_vest')
-# turns those objects into background and hurts that class. Use complete-label sources as the backbone;
-# add partial sources only if you pseudo-label the missing classes first.
 target_classes: [person, helmet, no_helmet, vest, no_vest]
 
 sources:
-  - name: css                 # e.g. Roboflow "Construction Site Safety" (verify names!)
+  - name: css
     path: data/raw/css
     class_map:
       Person: person
@@ -24,20 +14,29 @@ sources:
       Safety Cone: null
       machinery: null
       vehicle: null
-  # - name: shwd              # partial source: helmet/bare-head only (see warning above)
-  #   path: data/raw/shwd
-  #   class_map: {hat: helmet, person: no_helmet}
+  - name: ultra_ppe
+    path: data/raw/construction-ppe
+    class_map:
+      Person: person
+      helmet: helmet
+      no_helmet: no_helmet
+      vest: vest
+      no_vest: no_vest
+      gloves: null
+      boots: null
+      goggles: null
+      no_goggle: null
+      no_gloves: null
+      no_boots: null
+      forklift: null
 
-# Your own labeled frames, YOLO format with the 5 target classes in the order above:
-#   data/local/<clip>/images/*.jpg   data/local/<clip>/labels/*.txt
-# Split BY CLIP (never by random frame) to avoid leakage between train and test.
 local:
-  repeat: 4          # oversample local frames (domain you care about)
-  train: []          # e.g. [clipA]
-  val: []            # e.g. [clipB]
-  test: []           # e.g. [clipC]   <- also your MOT clip, never trained on
+  repeat: 4
+  train: []
+  val: []
+  test: []
 
 balance:
-  rfs_threshold: 0.3   # repeat-factor sampling threshold (higher = more oversampling of rare classes)
+  rfs_threshold: 0.3
   max_repeat: 4
-  dedupe: true         # perceptual-hash dedupe; also removes train images that also appear in val/test
+  dedupe: true

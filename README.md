@@ -66,4 +66,6 @@ Ultralytics (YOLO11 / RT-DETR) is AGPL-3.0; this is an academic project. Dataset
 
 ## Privacy
 No raw footage leaves the machine. Deliverable 1 saves raw person crops as alert snapshots under `outputs/snapshots/`
-(local only - do not commit them); face blurring is added in Deliverable 2.
+(local only - do not commit them); face blurring is added in Deliverable 2. Image and video files are ignored by Git
+throughout the repository, including extracted frames and generated figures. The entire `data/` directory is also
+local-only and ignored; download or prepare datasets separately.

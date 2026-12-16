@@ -3,12 +3,43 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ipynb_checkpoints/
-# big / regenerable data
-data/raw/
-data/interim/
-data/processed/
+# Never commit image or video media, including extracted frames and generated figures.
+*.[jJ][pP][gG]
+*.[jJ][pP][eE]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[gG][iI][fF]
+*.[bB][mM][pP]
+*.[wW][eE][bB][pP]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[jJ][fF][iI][fF]
+*.[hH][eE][iI][cC]
+*.[hH][eE][iI][fF]
+*.[aA][vV][iI][fF]
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[aA][vV][iI]
+*.[mM][kK][vV]
+*.[wW][eE][bB][mM]
+*.[mM]4[vV]
+*.[mM][pP][gG]
+*.[mM][pP][eE][gG]
+*.[wW][mM][vV]
+*.[fF][lL][vV]
+*.[3][gG][pP]
+*.[mM][tT][sS]
+*.[mM]2[tT][sS]
+# Local datasets and manifests are never committed.
+/data/
 runs/
 outputs/videos/
 outputs/errors/
+outputs/alerts/
+outputs/mot/
+outputs/review/
+outputs/snapshots/
+# pretrained weights downloaded to the repository root
+/*.pt
 *.cache
-# keep: data/local/ (your labeled subset), weights/ (final best.pt), outputs/tables, outputs/figures
+# keep: labeled data/local/ subset and canonical manifests, weights/ (final best.pt), outputs/tables, outputs/figures
