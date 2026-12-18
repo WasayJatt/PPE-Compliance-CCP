@@ -1,0 +1,81 @@
+{
+  "name": "rob_yolo11m_640_motion_blur",
+  "split": "motion_blur",
+  "weights": "runs\\yolo11m\\weights\\best.pt",
+  "n_images": 60,
+  "imgsz": 640,
+  "thresholds": {
+    "person": 0.2,
+    "helmet": 0.54,
+    "no_helmet": 0.3,
+    "vest": 0.68,
+    "no_vest": 0.15
+  },
+  "min_gt_frac": 0.0,
+  "max_head_aspect": null,
+  "iou_match": 0.5,
+  "map50": 0.5503933765799047,
+  "map5095": 0.2416506142108203,
+  "per_class": {
+    "person": {
+      "gt": 174,
+      "tp": 81,
+      "fp": 35,
+      "fn": 93,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.46551724137931033,
+      "precision": 0.6982758620689655,
+      "ap50": 0.5244321645834598,
+      "ap5095": 0.2158189913538912
+    },
+    "helmet": {
+      "gt": 110,
+      "tp": 66,
+      "fp": 3,
+      "fn": 44,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.6,
+      "precision": 0.9565217391304348,
+      "ap50": 0.6814746342250907,
+      "ap5095": 0.28999141984843946
+    },
+    "no_helmet": {
+      "gt": 41,
+      "tp": 20,
+      "fp": 4,
+      "fn": 21,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.4878048780487805,
+      "precision": 0.8333333333333334,
+      "ap50": 0.5066004742229994,
+      "ap5095": 0.233036078656285
+    },
+    "vest": {
+      "gt": 61,
+      "tp": 24,
+      "fp": 4,
+      "fn": 37,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.39344262295081966,
+      "precision": 0.8571428571428571,
+      "ap50": 0.5481997241029443,
+      "ap5095": 0.253340009610391
+    },
+    "no_vest": {
+      "gt": 90,
+      "tp": 40,
+      "fp": 15,
+      "fn": 50,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.4444444444444444,
+      "precision": 0.7272727272727273,
+      "ap50": 0.4912598857650299,
+      "ap5095": 0.21606657158509482
+    }
+  }
+}

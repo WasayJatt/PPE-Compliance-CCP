@@ -5,7 +5,7 @@
 
 Outputs: overlay video, outputs/alerts/<name>.jsonl, snapshots in outputs/snapshots/<name>/,
 per-stage latency in outputs/tables/latency_<name>.json.
-NOTE: snapshots are raw crops in Deliverable 1; Deliverable 2 adds face blurring before anything is stored.
+Privacy: every snapshot is face/head-blurred (pipeline/privacy.py) BEFORE it is written to disk.
 """
 import argparse, json, sys, time
 from datetime import datetime
@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 import cv2
 from pipeline.associate import associate
 from pipeline.violation import ViolationEngine, EngineConfig
+from pipeline.privacy import blur_faces, clahe_enhance, auto_denoise_frame, purge_expired_snapshots
 
 GREEN, ORANGE, RED, WHITE, BLACK = (60, 200, 60), (0, 165, 255), (40, 40, 230), (255, 255, 255), (0, 0, 0)
 PPE = ["helmet", "no_helmet", "vest", "no_vest"]
@@ -71,7 +72,11 @@ def draw(frame, poly, tracks, assoc, engine, t, banners, n_alerts):
 
 
 def run_pipeline(source, detector, tracker, engine, poly, out_video=None, name="run", pose=None,
-                 outdir=ROOT / "outputs", save_snapshots=True, show=False, max_frames=None):
+                 outdir=ROOT / "outputs", save_snapshots=True, show=False, max_frames=None, clahe=False, auto_denoise=False, retention_days=30):
+    import psutil
+    proc = psutil.Process()
+    peak_rss = proc.memory_info().rss
+    track_ids = set()
     cap = cv2.VideoCapture(str(source))
     if not cap.isOpened():
         raise RuntimeError(f"cannot open {source}")
@@ -81,8 +86,11 @@ def run_pipeline(source, detector, tracker, engine, poly, out_video=None, name="
     (outdir / "alerts").mkdir(parents=True, exist_ok=True)
     (outdir / "tables").mkdir(parents=True, exist_ok=True)
     snap_dir = outdir / "snapshots" / name
+    purged_expired = 0
     if save_snapshots:
         snap_dir.mkdir(parents=True, exist_ok=True)
+        if retention_days is not None:
+            purged_expired = purge_expired_snapshots(snap_dir, retention_days=retention_days)
     writer = None
     if out_video:
         Path(out_video).parent.mkdir(parents=True, exist_ok=True)
@@ -102,11 +110,18 @@ def run_pipeline(source, detector, tracker, engine, poly, out_video=None, name="
             break
         t = n / fps
         t0 = time.perf_counter()
+        if auto_denoise:
+            frame = auto_denoise_frame(frame)
+        if clahe:
+            frame = clahe_enhance(frame)
         dets = detector(frame)
         t1 = time.perf_counter(); stage["detect"] += t1 - t0
         pb, pc = dets.get("person")
         tracks = tracker.update(pb, pc, frame)
         t2 = time.perf_counter(); stage["track"] += t2 - t1
+        track_ids.update(int(r[4]) for r in tracks)
+        if n % 25 == 0:
+            peak_rss = max(peak_rss, proc.memory_info().rss)
         ppe = {k: dets.get(k) for k in PPE}
         regions = pose(frame, tracks[:, :4]) if (pose is not None and len(tracks)) else None
         assoc = associate(tracks[:, :4], ppe, regions=regions)
@@ -120,7 +135,11 @@ def run_pipeline(source, detector, tracker, engine, poly, out_video=None, name="
             if save_snapshots:
                 x1, y1, x2, y2 = [int(v) for v in al["bbox"]]
                 px, py = int(0.2 * (x2 - x1)), int(0.2 * (y2 - y1))
-                crop = frame[max(0, y1 - py):min(H, y2 + py), max(0, x1 - px):min(W, x2 + px)]
+                cx0, cy0 = max(0, x1 - px), max(0, y1 - py)
+                crop = frame[cy0:min(H, y2 + py), cx0:min(W, x2 + px)]
+                boxes_in_crop = [[r[0] - cx0, r[1] - cy0, r[2] - cx0, r[3] - cy0] for r in tracks]
+                crop, _nb = blur_faces(crop, boxes_in_crop)
+                al["face_blurred_regions"] = int(_nb)
                 p = snap_dir / f"alert{al['alert_id']:03d}_{al['type']}_id{al['track_id']}.jpg"
                 cv2.imwrite(str(p), crop)
                 al["snapshot"] = str(p)
@@ -145,12 +164,8 @@ def run_pipeline(source, detector, tracker, engine, poly, out_video=None, name="
         cv2.destroyAllWindows()
     ms = {k: 1000 * v / max(n, 1) for k, v in stage.items()}
     core = ms["decode"] + ms["detect"] + ms["track"] + ms["logic"]
-    peak = {}
-    try:
-        import psutil
-        peak["rss_mb"] = psutil.Process().memory_info().rss / 1e6
-    except Exception:
-        pass
+    peak = {"rss_mb": proc.memory_info().rss / 1e6, "peak_rss_mb": max(peak_rss, proc.memory_info().rss) / 1e6,
+            "unique_track_ids": len(track_ids)}
     try:
         import torch
         if torch.cuda.is_available():
@@ -160,7 +175,7 @@ def run_pipeline(source, detector, tracker, engine, poly, out_video=None, name="
     summary = {"name": name, "frames": n, "video_fps": fps, "resolution": [W, H],
                "ms_per_frame": ms, "end_to_end_fps_no_render": 1000.0 / core if core else 0.0,
                "end_to_end_fps_with_render": n / total if total else 0.0,
-               "n_alerts": len(all_alerts), "suppressed_duplicates": len(engine.suppressed), **peak}
+               "n_alerts": len(all_alerts), "suppressed_duplicates": len(engine.suppressed), "purged_expired_snapshots": purged_expired, **peak}
     (outdir / "tables" / f"latency_{name}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary, all_alerts
 
@@ -182,20 +197,29 @@ def main():
     ap.add_argument("--no-half", action="store_true")
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--max-frames", type=int, default=None)
+    ap.add_argument("--outdir", default=str(ROOT / "outputs"))
+    ap.add_argument("--compliant-conf", type=float, default=0.35, help="lower helmet/vest thresholds to at most this (favour compliance)")
+    ap.add_argument("--min-violation-conf", type=float, default=0.45)
+    ap.add_argument("--clahe", action="store_true", help="low-light CLAHE enhancement before detection")
+    ap.add_argument("--auto-denoise", action="store_true")
+    ap.add_argument("--retention-days", type=int, default=30)
     a = ap.parse_args()
     cap = cv2.VideoCapture(a.source)
     W, H, fps = int(cap.get(3)), int(cap.get(4)), cap.get(5) or 25.0
     cap.release()
     zname, poly = load_zone(a.zone, W, H)
-    det = Detector(a.weights, imgsz=a.imgsz, half=not a.no_half, thresholds=load_thresholds(a.thresholds))
+    thr = load_thresholds(a.thresholds)
+    for k in ("helmet", "vest"):
+        thr[k] = min(thr[k], a.compliant_conf)
+    det = Detector(a.weights, imgsz=a.imgsz, half=not a.no_half, thresholds=thr)
     trk = PersonTracker(a.tracker, fps)
     pose = None
     if a.pose:
         from pipeline.pose import PoseRegions
         pose = PoseRegions(a.pose)
-    eng = ViolationEngine(poly, zname, EngineConfig(min_duration_s=a.min_duration))
+    eng = ViolationEngine(poly, zname, EngineConfig(min_duration_s=a.min_duration, min_violation_conf=a.min_violation_conf))
     summary, alerts = run_pipeline(a.source, det, trk, eng, poly, out_video=a.out, name=a.name, pose=pose,
-                                   show=a.show, max_frames=a.max_frames)
+                                   show=a.show, max_frames=a.max_frames, outdir=a.outdir, clahe=a.clahe, auto_denoise=a.auto_denoise, retention_days=a.retention_days)
     print(json.dumps(summary, indent=2))
     for al in alerts:
         print(f"ALERT #{al['alert_id']} {al['type']} track={al['track_id']} t={al['time_s']}s")

@@ -1,6 +1,7 @@
-# Overrides applied on top of Ultralytics' default bytetrack.yaml
-track_high_thresh: 0.30
+# Overrides applied on top of Ultralytics' default bytetrack.yaml (tuned on D1 to reduce ID fragmentation)
+track_high_thresh: 0.35
 track_low_thresh: 0.10
-new_track_thresh: 0.30
-track_buffer: 50      # frames kept alive when lost (scaled by fps/30 inside the tracker)
-match_thresh: 0.8
+new_track_thresh: 0.45
+track_buffer: 60      # frames kept alive when lost (scaled by fps/30 in pipeline/tracking.py)
+match_thresh: 0.85
+fuse_score: true

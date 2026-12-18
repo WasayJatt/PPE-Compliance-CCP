@@ -18,6 +18,10 @@ def load_thresholds(path=None):
 
 
 def default_device():
+    import os
+    if os.environ.get("CCP_DEVICE"):
+        d = os.environ["CCP_DEVICE"]
+        return int(d) if d.isdigit() else d
     try:
         import torch
         return 0 if torch.cuda.is_available() else "cpu"

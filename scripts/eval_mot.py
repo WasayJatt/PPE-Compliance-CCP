@@ -40,11 +40,12 @@ def main():
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--iou", type=float, default=0.5)
     ap.add_argument("--name", default="mot")
+    ap.add_argument("--thresholds", default=str(ROOT / "configs" / "thresholds.json"))
     a = ap.parse_args()
     gt = load_mot_txt(a.gt)
     cap = cv2.VideoCapture(a.video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-    det = Detector(a.weights, imgsz=a.imgsz, thresholds=load_thresholds(str(ROOT / "configs" / "thresholds.json")))
+    det = Detector(a.weights, imgsz=a.imgsz, thresholds=load_thresholds(a.thresholds))
     dets, frames = [], []
     while True:
         ok, fr = cap.read()

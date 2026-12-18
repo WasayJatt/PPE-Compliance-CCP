@@ -1,0 +1,81 @@
+{
+  "name": "yolo11m_960_fp16_onnx_ort_gpu",
+  "split": "test_public_f0.015",
+  "weights": "E:\\Github\\PPE-Compliance-CCP\\weights\\optimized\\yolo11m_960_fp16.onnx",
+  "n_images": 60,
+  "imgsz": 960,
+  "thresholds": {
+    "person": 0.21,
+    "helmet": 0.6,
+    "no_helmet": 0.37,
+    "vest": 0.69,
+    "no_vest": 0.2
+  },
+  "min_gt_frac": 0.015,
+  "max_head_aspect": null,
+  "iou_match": 0.5,
+  "map50": 0.8333679830178106,
+  "map5095": 0.5234173220488112,
+  "per_class": {
+    "person": {
+      "gt": 165,
+      "tp": 143,
+      "fp": 31,
+      "fn": 22,
+      "ignored_gt": 9,
+      "ignored_det": 3,
+      "recall": 0.8666666666666667,
+      "precision": 0.8218390804597702,
+      "ap50": 0.8692763847576964,
+      "ap5095": 0.537293759956086
+    },
+    "helmet": {
+      "gt": 102,
+      "tp": 86,
+      "fp": 1,
+      "fn": 16,
+      "ignored_gt": 8,
+      "ignored_det": 2,
+      "recall": 0.8431372549019608,
+      "precision": 0.9885057471264368,
+      "ap50": 0.9307966523243403,
+      "ap5095": 0.6274952651563989
+    },
+    "no_helmet": {
+      "gt": 28,
+      "tp": 25,
+      "fp": 4,
+      "fn": 3,
+      "ignored_gt": 13,
+      "ignored_det": 2,
+      "recall": 0.8928571428571429,
+      "precision": 0.8620689655172413,
+      "ap50": 0.6347801097379698,
+      "ap5095": 0.39223418652592457
+    },
+    "vest": {
+      "gt": 61,
+      "tp": 45,
+      "fp": 1,
+      "fn": 16,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.7377049180327869,
+      "precision": 0.9782608695652174,
+      "ap50": 0.8972718441065115,
+      "ap5095": 0.6132550656772244
+    },
+    "no_vest": {
+      "gt": 77,
+      "tp": 67,
+      "fp": 9,
+      "fn": 10,
+      "ignored_gt": 13,
+      "ignored_det": 3,
+      "recall": 0.8701298701298701,
+      "precision": 0.881578947368421,
+      "ap50": 0.8347149241625351,
+      "ap5095": 0.4468083329284222
+    }
+  }
+}

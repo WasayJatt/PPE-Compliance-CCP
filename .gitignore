@@ -3,6 +3,26 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+# Dataset exports and other local archives.
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.bz2
+*.xz
 # Never commit image or video media, including extracted frames and generated figures.
 *.[jJ][pP][gG]
 *.[jJ][pP][eE]
@@ -33,12 +53,10 @@ __pycache__/
 # Local datasets and manifests are never committed.
 /data/
 runs/
-outputs/videos/
-outputs/errors/
-outputs/alerts/
-outputs/mot/
-outputs/review/
-outputs/snapshots/
+# Keep small, reviewable result tables; other outputs are generated artifacts.
+/outputs/*
+!/outputs/tables/
+!/outputs/tables/**
 # Model weights and exported checkpoints are local-only.
 /weights/
 *.pt

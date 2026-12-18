@@ -1,0 +1,15 @@
+{
+  "name": "rtdetr_l_640_pt_fp16",
+  "imgsz": 640,
+  "precision": "fp16",
+  "n_timed": 200,
+  "ms_pre": 0.478417998238001,
+  "ms_inf": 23.662700997665524,
+  "ms_post": 0.5278205001377501,
+  "ms_total_model": 24.668939496041276,
+  "fps_model": 40.536805409104595,
+  "fps_wall_incl_python": 39.77593658036892,
+  "p95_ms_inf": 25.555915042059496,
+  "peak_vram_mb": 148.772864,
+  "gpu": "NVIDIA GeForce RTX 3080 Laptop GPU"
+}

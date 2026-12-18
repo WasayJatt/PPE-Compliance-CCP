@@ -38,6 +38,7 @@ def main():
     ap.add_argument("--max-head-aspect", type=float, default=None,
                     help="ignore helmet/no_helmet GT boxes taller than this height/width ratio (labels drawn on bodies)")
     ap.add_argument("--no-half", action="store_true")
+    ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--dump-errors", action="store_true")
     ap.add_argument("--max-error-crops", type=int, default=400)
     a = ap.parse_args()
@@ -72,7 +73,7 @@ def main():
                                      "names": names}), encoding="utf-8")
     try:
         m = model.val(data=str(ypath), split="val", imgsz=a.imgsz, conf=0.001, iou=a.iou_nms, plots=False,
-                      verbose=False, half=half, device=device, batch=8)
+                      verbose=False, half=half, device=device, batch=1, workers=a.workers)
         res["map50"], res["map5095"] = float(m.box.map50), float(m.box.map)
         for i, ci in enumerate(m.box.ap_class_index):
             res["ap50"][names[int(ci)]] = float(m.box.ap50[i])

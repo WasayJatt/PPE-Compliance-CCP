@@ -1,0 +1,15 @@
+{
+  "name": "yolo11m_640_fp16_onnx_ort_gpu",
+  "imgsz": 640,
+  "precision": "fp16",
+  "n_timed": 200,
+  "ms_pre": 2.1011539982282557,
+  "ms_inf": 247.20819299778668,
+  "ms_post": 1.2740809997194447,
+  "ms_total_model": 250.58342799573438,
+  "fps_model": 3.9906868861935383,
+  "fps_wall_incl_python": 3.97853654331652,
+  "p95_ms_inf": 299.08780500700215,
+  "peak_vram_mb": 0.0,
+  "gpu": "NVIDIA GeForce RTX 3080 Laptop GPU"
+}

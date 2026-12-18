@@ -1,0 +1,81 @@
+{
+  "name": "rtdetr_l_640_pt_fp16",
+  "split": "test_public_f0.015",
+  "weights": "E:\\Github\\PPE-Compliance-CCP\\runs\\rtdetr_l\\weights\\best.pt",
+  "n_images": 60,
+  "imgsz": 640,
+  "thresholds": {
+    "person": 0.15,
+    "helmet": 0.72,
+    "no_helmet": 0.56,
+    "vest": 0.79,
+    "no_vest": 0.29
+  },
+  "min_gt_frac": 0.015,
+  "max_head_aspect": null,
+  "iou_match": 0.5,
+  "map50": 0.8671047864009772,
+  "map5095": 0.5649563111984679,
+  "per_class": {
+    "person": {
+      "gt": 165,
+      "tp": 155,
+      "fp": 101,
+      "fn": 10,
+      "ignored_gt": 9,
+      "ignored_det": 31,
+      "recall": 0.9393939393939394,
+      "precision": 0.60546875,
+      "ap50": 0.9181465094500981,
+      "ap5095": 0.6518580082876395
+    },
+    "helmet": {
+      "gt": 102,
+      "tp": 88,
+      "fp": 0,
+      "fn": 14,
+      "ignored_gt": 8,
+      "ignored_det": 2,
+      "recall": 0.8627450980392157,
+      "precision": 1.0,
+      "ap50": 0.9548799460737553,
+      "ap5095": 0.6540402007562193
+    },
+    "no_helmet": {
+      "gt": 28,
+      "tp": 27,
+      "fp": 6,
+      "fn": 1,
+      "ignored_gt": 13,
+      "ignored_det": 2,
+      "recall": 0.9642857142857143,
+      "precision": 0.8181818181818182,
+      "ap50": 0.6583276088226583,
+      "ap5095": 0.39263610972458535
+    },
+    "vest": {
+      "gt": 61,
+      "tp": 48,
+      "fp": 0,
+      "fn": 13,
+      "ignored_gt": 0,
+      "ignored_det": 0,
+      "recall": 0.7868852459016393,
+      "precision": 1.0,
+      "ap50": 0.9496713630773982,
+      "ap5095": 0.6495920691642785
+    },
+    "no_vest": {
+      "gt": 77,
+      "tp": 72,
+      "fp": 13,
+      "fn": 5,
+      "ignored_gt": 13,
+      "ignored_det": 8,
+      "recall": 0.935064935064935,
+      "precision": 0.8470588235294118,
+      "ap50": 0.8544985045809759,
+      "ap5095": 0.4766551680596168
+    }
+  }
+}

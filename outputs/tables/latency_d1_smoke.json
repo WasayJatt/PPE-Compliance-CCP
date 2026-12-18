@@ -1,0 +1,22 @@
+{
+  "name": "d1_smoke",
+  "frames": 750,
+  "video_fps": 25.0,
+  "resolution": [
+    1920,
+    1080
+  ],
+  "ms_per_frame": {
+    "decode": 5.7622837329593795,
+    "detect": 40.45450000216564,
+    "track": 1.6212519980035722,
+    "logic": 0.37784960051067173,
+    "render": 19.609877600101754
+  },
+  "end_to_end_fps_no_render": 20.740052641993486,
+  "end_to_end_fps_with_render": 14.741704753303203,
+  "n_alerts": 20,
+  "suppressed_duplicates": 3,
+  "rss_mb": 2226.532352,
+  "gpu_peak_alloc_mb": 148.772352
+}

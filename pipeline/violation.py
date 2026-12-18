@@ -1,14 +1,16 @@
 """Temporal smoothing + violation state machine: one alert per worker per violation.
 
 Per (track, violation type):
-  evidence  +conf if the associated PPE state is the violation (e.g. no_helmet), -conf if compliant, none if unknown
-  smoothing EMA of evidence with hysteresis (on_thr / off_thr) -> removes frame-level flicker
+  evidence  +1 only for a CONFIRMED violation (conf >= min_violation_conf), -1 if compliant; unknown ('?') or
+            low-confidence states give NO evidence and can never start or advance a timer
+  smoothing sliding window (window_s) with on/off ratio hysteresis -> removes frame-level flicker
   timer     starts when smoothed violation AND the worker's foot point is inside the polygon zone;
             tolerates gaps up to max_gap_s; alert fires once when duration >= min_duration_s
   latch     no repeat alert until the worker has been compliant / outside the zone for rearm_s
   dedupe    if a track is reborn near where an already-alerted track just vanished (ID switch), suppress it
 All times are in seconds on the VIDEO clock (frame_idx / fps), so results are reproducible offline.
 """
+from collections import deque
 from dataclasses import dataclass
 import math
 
@@ -35,9 +37,12 @@ class EngineConfig:
     min_duration_s: float = 3.0
     max_gap_s: float = 0.5
     rearm_s: float = 5.0
-    ema_alpha: float = 0.3
-    on_thr: float = 0.2
-    off_thr: float = 0.0
+    window_s: float = 1.0           # sliding window for temporal smoothing
+    on_ratio: float = 0.6
+    off_ratio: float = 0.3
+    min_window_frames: int = 3
+    min_violation_conf: float = 0.45  # only CONFIRMED no_helmet/no_vest detections count as evidence
+    hold_s: float = 0.3             # timer advances only if a confirmed violation was seen this recently
     max_unknown_s: float = 1.0
     dedupe_window_s: float = 5.0
     dedupe_radius_px: float = 150.0
@@ -45,12 +50,13 @@ class EngineConfig:
 
 
 class _Viol:
-    __slots__ = ("score", "on", "last_evidence_t", "active_since", "last_active_t", "alerted", "clear_since")
+    __slots__ = ("hist", "on", "last_viol_t", "active_since", "last_active_t", "accum", "alerted", "clear_since")
 
     def __init__(self):
-        self.score = 0.0
+        self.hist = deque()
         self.on = False
-        self.last_evidence_t = -1e9
+        self.last_viol_t = -1e9
+        self.accum = 0.0
         self.active_since = None
         self.last_active_t = None
         self.alerted = False
@@ -78,11 +84,11 @@ class ViolationEngine:
         skey, ckey, ok_state = VIOLATIONS[vtype]
         s = person.get(skey, "unknown")
         c = float(person.get(ckey, 0.0))
-        if s == vtype:
-            return c
+        if s == vtype and c >= self.cfg.min_violation_conf:
+            return 1      # confirmed violation
         if s == ok_state:
-            return -c
-        return None
+            return -1     # compliant
+        return None       # unknown ('?') or low-confidence: no evidence, cannot start/advance a timer
 
     def _is_dup(self, tr, vtype):
         c = self.cfg
@@ -114,18 +120,26 @@ class ViolationEngine:
                 v = tr.v[vtype]
                 e = self._evidence(p, vtype)
                 if e is not None:
-                    v.score = (1 - c.ema_alpha) * v.score + c.ema_alpha * e
-                    v.last_evidence_t = t
-                    if not v.on and v.score > c.on_thr:
+                    v.hist.append((t, e))
+                    if e == 1:
+                        v.last_viol_t = t
+                while v.hist and t - v.hist[0][0] > c.window_s:
+                    v.hist.popleft()
+                n = len(v.hist)
+                if n >= c.min_window_frames:
+                    ratio = sum(1 for _, x in v.hist if x == 1) / n
+                    if not v.on and ratio >= c.on_ratio:
                         v.on = True
-                    elif v.on and v.score < c.off_thr:
+                    elif v.on and ratio <= c.off_ratio:
                         v.on = False
-                elif t - v.last_evidence_t > c.max_unknown_s:
-                    v.on, v.score = False, 0.0
-                violating = v.on and in_zone
+                if v.on and t - v.last_viol_t > c.max_unknown_s:
+                    v.on = False
+                violating = v.on and in_zone and (t - v.last_viol_t) <= c.hold_s
                 if violating:
                     if v.active_since is None or (t - v.last_active_t) > c.max_gap_s:
-                        v.active_since = t
+                        v.active_since, v.accum = t, 0.0
+                    else:
+                        v.accum += t - v.last_active_t
                     v.last_active_t = t
                     v.clear_since = None
                 else:
@@ -133,11 +147,11 @@ class ViolationEngine:
                         if v.clear_since is None:
                             v.clear_since = t
                         if t - v.clear_since >= c.rearm_s:
-                            v.alerted, v.active_since = False, None
+                            v.alerted, v.active_since, v.accum = False, None, 0.0
                     elif v.active_since is not None and (t - v.last_active_t) > c.max_gap_s:
-                        v.active_since = None
+                        v.active_since, v.accum = None, 0.0
                 if violating and not v.alerted and v.active_since is not None \
-                        and (t - v.active_since) >= c.min_duration_s:
+                        and v.accum >= c.min_duration_s - 1e-6:
                     v.alerted = True
                     if self._is_dup(tr, vtype):
                         self.suppressed.append({"type": vtype, "track_id": tid, "time_s": t})
@@ -146,7 +160,7 @@ class ViolationEngine:
                     alerts.append({
                         "alert_id": self.n_alerts, "type": vtype, "track_id": tid,
                         "time_s": round(t, 3), "violation_start_s": round(v.active_since, 3),
-                        "duration_s": round(t - v.active_since, 3), "zone": self.zone_name,
+                        "duration_s": round(v.accum, 3), "zone": self.zone_name,
                         "bbox": [float(x1), float(y1), float(x2), float(y2)],
                         "foot": [float(foot[0]), float(foot[1])],
                     })
@@ -164,7 +178,7 @@ class ViolationEngine:
                 res[vtype] = {"on": False, "elapsed": 0.0, "alerted": False}
                 continue
             v = tr.v[vtype]
-            el = (t - v.active_since) if (v.active_since is not None and v.last_active_t is not None
+            el = v.accum if (v.active_since is not None and v.last_active_t is not None
                                           and t - v.last_active_t <= self.cfg.max_gap_s) else 0.0
             res[vtype] = {"on": v.on, "elapsed": el, "alerted": v.alerted}
         return res

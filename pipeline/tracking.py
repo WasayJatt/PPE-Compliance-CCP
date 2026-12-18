@@ -26,6 +26,20 @@ class _TrackerDets:
         return _TrackerDets(self.xyxy[idx], self.conf[idx], self.cls[idx])
 
 
+def build_tracker(cls, args, frame_rate):
+    """Old Ultralytics (<=8.3) trackers take frame_rate and scale track_buffer by fps/30; 8.4.x removed the
+    argument, so we detect the signature and apply the same scaling ourselves."""
+    import inspect
+    if "frame_rate" in inspect.signature(cls.__init__).parameters:
+        return cls(args, frame_rate=int(frame_rate))
+    t = cls(args)
+    buf = max(1, int(round(frame_rate / 30.0 * float(getattr(args, "track_buffer", 30)))))
+    for attr in ("max_frames_lost", "max_time_lost"):
+        if hasattr(t, attr):
+            setattr(t, attr, buf)
+    return t
+
+
 class PersonTracker:
     def __init__(self, name="bytetrack", fps=25.0, overrides=None):
         import yaml
@@ -41,10 +55,10 @@ class PersonTracker:
         fr = int(round(fps))
         if self.name == "bytetrack":
             from ultralytics.trackers.byte_tracker import BYTETracker
-            self.t = BYTETracker(args, frame_rate=fr)
+            self.t = build_tracker(BYTETracker, args, fr)
         elif self.name == "botsort":
             from ultralytics.trackers.bot_sort import BOTSORT
-            self.t = BOTSORT(args, frame_rate=fr)
+            self.t = build_tracker(BOTSORT, args, fr)
         else:
             raise ValueError("tracker must be 'bytetrack' or 'botsort'")
         try:
