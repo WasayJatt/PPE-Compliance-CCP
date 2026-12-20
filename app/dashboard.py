@@ -12,7 +12,11 @@ st.set_page_config(page_title="PPE Compliance Monitor", layout="wide")
 MODELS = {"RT-DETR-L (640)": ("runs/rtdetr_l/weights/best.pt", "configs/thresholds_rtdetr_l.json"),
           "YOLO11m (640)": ("runs/yolo11m/weights/best.pt", "configs/thresholds_yolo11m.json")}
 CLIPS = {"D1.mp4 (demo)": ("data/local/raw_clips/D1.mp4", "configs/zones/D1.json"),
-         "C1.mp4": ("data/local/raw_clips/C1.mp4", None), "C3.mp4": ("data/local/raw_clips/C3.mp4", None)}
+         "D1_lowlight.mp4 (low-light demo)": ("data/local/raw_clips/D1_lowlight.mp4", "configs/zones/D1.json"),
+         "D1_night_noisy.mp4 (night + sensor noise)": ("data/local/raw_clips/D1_night_noisy.mp4", "configs/zones/D1.json"),
+         "C1.mp4": ("data/local/raw_clips/C1.mp4", None),
+         "C1_lowlight.mp4 (low-light)": ("data/local/raw_clips/C1_lowlight.mp4", None),
+         "C3.mp4": ("data/local/raw_clips/C3.mp4", None)}
 SNAP = ROOT / "outputs" / "dashboard_snapshots"
 
 
@@ -25,6 +29,17 @@ def get_detector(key, floor):
     for k in ("helmet", "vest"):
         thr[k] = min(thr[k], max(0.35, floor))
     return Detector(ROOT / w, imgsz=640, thresholds=thr)
+
+
+def enhance_lowlight(img):
+    l, a, b = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2LAB))
+    mean_l = float(l.mean())
+    if mean_l < 85.0:
+        gamma = max(0.35, min(1.0, (mean_l + 10.0) / 115.0))
+        lut = np.clip(((np.arange(256, dtype=np.float32) / 255.0) ** gamma) * 255.0, 0, 255).astype(np.uint8)
+        l = cv2.LUT(l, lut)
+    l = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8)).apply(l)
+    return cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
 
 
 def zone_for(path, zfile, W, H):
@@ -45,11 +60,12 @@ with tab_live:
     clip = c1.selectbox("Video", list(CLIPS) + ["Upload..."])
     model_key = c2.selectbox("Model", list(MODELS))
     floor = c3.slider("Confidence floor", 0.05, 0.9, 0.15, 0.05)
-    c4, c5, c6, c7 = st.columns(4)
+    c4, c5, c6, c7, c8 = st.columns(5)
     dwell = c4.slider("Dwell threshold (s)", 1.0, 10.0, 3.0, 0.5)
     use_clahe = c5.toggle("CLAHE low-light enhancement", False)
-    blur_live = c6.toggle("Blur faces in live view", True)
-    max_s = c7.slider("Seconds to process", 5, 60, 20, 5)
+    use_denoise = c6.toggle("Auto-denoise (noisy/hazy)", False)
+    blur_live = c7.toggle("Blur faces in live view", True)
+    max_s = c8.slider("Seconds to process", 5, 60, 20, 5)
     up = st.file_uploader("Upload video", type=["mp4", "avi", "mov"]) if clip == "Upload..." else None
     if st.button("Start", type="primary"):
         try:
@@ -57,7 +73,8 @@ with tab_live:
             from pipeline.associate import associate
             from pipeline.violation import ViolationEngine, EngineConfig
             from pipeline.run import draw
-            from pipeline.privacy import blur_faces, clahe_enhance
+            import importlib, pipeline.privacy as _priv; importlib.reload(_priv)
+            from pipeline.privacy import blur_faces, clahe_enhance, auto_denoise_frame
             if up is not None:
                 tmp = Path(tempfile.mkdtemp()) / up.name; tmp.write_bytes(up.read()); src, zf = str(tmp), None
             elif clip in CLIPS:
@@ -82,8 +99,10 @@ with tab_live:
                 ok, frame = cap.read()
                 if not ok:
                     break
+                if use_denoise:
+                    frame = auto_denoise_frame(frame, sigma_thresh=5.0)
                 if use_clahe:
-                    frame = clahe_enhance(frame)
+                    frame = enhance_lowlight(frame)
                 t = n / fps
                 d = det(frame)
                 pb, pc = d.get("person")
